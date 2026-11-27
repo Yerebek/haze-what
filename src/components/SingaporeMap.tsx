@@ -8,7 +8,7 @@ import {
   RegionReadings,
 } from '../types/psi';
 
-export type MapMetric = 'psi_24h' | 'pm25_1h' | 'pm10_24h' | 'o3_sub';
+export type MapMetric = 'psi_24h' | 'pm25_24h' | 'pm10_24h' | 'o3_sub';
 
 interface SingaporeMapProps {
   regions: Record<RegionId, RegionReadings>;
@@ -16,17 +16,17 @@ interface SingaporeMapProps {
   onSelectRegion: (region: RegionId) => void;
   mapMetric: MapMetric;
   onChangeMetric: (metric: MapMetric) => void;
-  meteorology: MeteorologicalInfo;
+  meteorology: MeteorologicalInfo | null;
+  sourceMode: 'live_api' | 'preview_mock';
 }
 
 const METRIC_LABELS: Record<MapMetric, { short: string; unit: string; title: string }> = {
   psi_24h: { short: '24h PSI', unit: 'PSI', title: '24-Hour Pollutant Standards Index' },
-  pm25_1h: { short: '1h PM2.5', unit: 'µg/m³', title: '1-Hour Fine Particulate Matter' },
+  pm25_24h: { short: '24h PM2.5', unit: 'µg/m³', title: '24-Hour Fine Particulate Matter' },
   pm10_24h: { short: '24h PM10', unit: 'µg/m³', title: '24-Hour Coarse Particulate Matter' },
   o3_sub: { short: 'Ozone (O₃)', unit: 'Sub-idx', title: '8-Hour Ozone Sub-Index' },
 };
 
-// Region anchor zones inside the 920 x 520 SVG coordinate space
 const ZONE_ELLIPSES: Record<RegionId, { cx: number; cy: number; rx: number; ry: number }> = {
   north: { cx: 440, cy: 145, rx: 145, ry: 72 },
   west: { cx: 215, cy: 268, rx: 148, ry: 95 },
@@ -39,7 +39,6 @@ function getMetricValueAndColor(reading: RegionReadings, metric: MapMetric): {
   value: number;
   bandLabel: string;
   hex: string;
-  glyph: string;
 } {
   if (metric === 'psi_24h') {
     const style = getPsiBand(reading.psi_24h);
@@ -47,16 +46,14 @@ function getMetricValueAndColor(reading: RegionReadings, metric: MapMetric): {
       value: reading.psi_24h,
       bandLabel: style.band,
       hex: style.hex,
-      glyph: style.glyph,
     };
   }
-  if (metric === 'pm25_1h') {
-    const pm = getPm25Band(reading.pm25_1h);
+  if (metric === 'pm25_24h') {
+    const pm = getPm25Band(reading.pm25_24h);
     return {
-      value: reading.pm25_1h,
+      value: reading.pm25_24h,
       bandLabel: pm.band,
       hex: pm.hex,
-      glyph: reading.pm25_1h > 55 ? '▲' : '●',
     };
   }
   if (metric === 'pm10_24h') {
@@ -65,7 +62,6 @@ function getMetricValueAndColor(reading: RegionReadings, metric: MapMetric): {
       value: reading.pm10_24h,
       bandLabel: style.band,
       hex: style.hex,
-      glyph: style.glyph,
     };
   }
   const style = getPsiBand(reading.o3_sub);
@@ -73,7 +69,6 @@ function getMetricValueAndColor(reading: RegionReadings, metric: MapMetric): {
     value: reading.o3_sub,
     bandLabel: style.band,
     hex: style.hex,
-    glyph: style.glyph,
   };
 }
 
@@ -84,6 +79,7 @@ export function SingaporeMap({
   mapMetric,
   onChangeMetric,
   meteorology,
+  sourceMode,
 }: SingaporeMapProps) {
   const metricInfo = METRIC_LABELS[mapMetric];
 
@@ -134,23 +130,34 @@ export function SingaporeMap({
 
       {/* Interactive SVG Map Viewport */}
       <div className="relative overflow-hidden bg-slate-50/70 px-3 py-4 sm:px-6 dark:bg-slate-950/60">
-        {/* Top-left coordinate & meteorology overlay text */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-3 font-mono">
             <span>1.3521° N, 103.8198° E</span>
             <span aria-hidden="true">·</span>
-            <span>{meteorology.monsoonSeason}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono">
-            <span className="inline-flex items-center gap-1.5">
-              <Wind className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              {meteorology.windCompass} {meteorology.windSpeedKmh} km/h
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Eye className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              Vis {meteorology.visibilityKm.toFixed(1)} km
+            <span>
+              {meteorology
+                ? meteorology.monsoonSeason
+                : sourceMode === 'live_api'
+                ? 'Live NEA Station Feed'
+                : 'Singapore Sector Grid'}
             </span>
           </div>
+          {meteorology ? (
+            <div className="flex flex-wrap items-center gap-4 font-mono">
+              <span className="inline-flex items-center gap-1.5">
+                <Wind className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                {meteorology.windCompass} {meteorology.windSpeedKmh} km/h
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                Vis {meteorology.visibilityKm.toFixed(1)} km
+              </span>
+            </div>
+          ) : (
+            <div className="font-mono text-slate-500 dark:text-slate-400">
+              Source: data.gov.sg /v2/real-time/api/psi
+            </div>
+          )}
         </div>
 
         <div className="relative mx-auto w-full max-w-[860px]">
@@ -161,7 +168,6 @@ export function SingaporeMap({
             className="h-auto w-full select-none"
           >
             <defs>
-              {/* Subtle lat/lon telemetry grid */}
               <pattern id="sg-grid" width="60" height="60" patternUnits="userSpaceOnUse">
                 <path
                   d="M 60 0 L 0 0 0 60"
@@ -172,7 +178,6 @@ export function SingaporeMap({
                 />
               </pattern>
 
-              {/* Soft radial haze gradients per region */}
               {REGION_ORDER.map((id) => {
                 const { hex } = getMetricValueAndColor(regions[id], mapMetric);
                 return (
@@ -185,10 +190,8 @@ export function SingaporeMap({
               })}
             </defs>
 
-            {/* Background Coordinate Grid */}
             <rect width="920" height="500" fill="url(#sg-grid)" className="text-slate-900 dark:text-slate-100" />
 
-            {/* Maritime Borders / Straits Reference Labels */}
             <text
               x="290"
               y="62"
@@ -206,53 +209,40 @@ export function SingaporeMap({
 
             {/* Singapore Main Island + Peripheral Islands Silhouette */}
             <g className="transition-colors duration-200">
-              {/* Main Island */}
               <path
                 d="M 88 292 L 104 248 L 128 214 L 164 198 L 194 182 L 234 156 L 288 128 L 344 106 L 392 86 L 444 74 L 496 86 L 548 112 L 598 136 L 636 164 L 682 178 L 732 184 L 788 182 L 836 196 L 854 222 L 824 252 L 776 286 L 722 308 L 656 320 L 586 334 L 534 358 L 486 376 L 444 374 L 396 362 L 342 354 L 286 348 L 222 342 L 164 334 L 116 322 Z"
                 className="fill-slate-200/85 stroke-slate-400/80 dark:fill-slate-800/85 dark:stroke-slate-600/80"
                 strokeWidth="1.75"
                 strokeLinejoin="round"
               />
-
-              {/* Reservoir / Central Catchment subtle geographic detail */}
               <path
                 d="M 412 198 C 436 184, 468 188, 480 208 C 492 226, 472 246, 444 244 C 418 242, 398 216, 412 198 Z"
                 className="fill-sky-200/50 stroke-sky-400/40 dark:fill-sky-900/35 dark:stroke-sky-700/40"
                 strokeWidth="1"
               />
-
-              {/* Jurong Island (Southwest) */}
               <path
                 d="M 190 368 L 246 356 L 284 374 L 270 404 L 218 410 L 176 392 Z"
                 className="fill-slate-200/85 stroke-slate-400/80 dark:fill-slate-800/85 dark:stroke-slate-600/80"
                 strokeWidth="1.5"
                 strokeLinejoin="round"
               />
-
-              {/* Pulau Bukom */}
               <path
                 d="M 304 392 L 328 386 L 336 404 L 314 412 Z"
                 className="fill-slate-200/85 stroke-slate-400/80 dark:fill-slate-800/85 dark:stroke-slate-600/80"
                 strokeWidth="1.25"
               />
-
-              {/* Sentosa Island */}
               <path
                 d="M 410 398 L 456 394 L 472 408 L 444 418 L 408 412 Z"
                 className="fill-slate-200/85 stroke-slate-400/80 dark:fill-slate-800/85 dark:stroke-slate-600/80"
                 strokeWidth="1.5"
                 strokeLinejoin="round"
               />
-
-              {/* Pulau Ubin */}
               <path
                 d="M 656 122 L 714 114 L 740 132 L 716 148 L 664 144 Z"
                 className="fill-slate-200/85 stroke-slate-400/80 dark:fill-slate-800/85 dark:stroke-slate-600/80"
                 strokeWidth="1.4"
                 strokeLinejoin="round"
               />
-
-              {/* Pulau Tekong */}
               <path
                 d="M 760 112 L 822 104 L 848 134 L 818 164 L 764 152 Z"
                 className="fill-slate-200/85 stroke-slate-400/80 dark:fill-slate-800/85 dark:stroke-slate-600/80"
@@ -286,27 +276,29 @@ export function SingaporeMap({
               <line x1={SINGAPORE_REGIONS.south.mapX} y1={SINGAPORE_REGIONS.south.mapY} x2={SINGAPORE_REGIONS.central.mapX} y2={SINGAPORE_REGIONS.central.mapY} />
             </g>
 
-            {/* Compass & Wind Drift Indicator (Bottom-left) */}
-            <g transform="translate(76, 434)" className="pointer-events-none">
-              <circle
-                cx="0"
-                cy="0"
-                r="28"
-                className="fill-white/90 stroke-slate-300 dark:fill-slate-900/90 dark:stroke-slate-700"
-                strokeWidth="1.25"
-              />
-              <text x="0" y="-17" textAnchor="middle" className="fill-slate-500 text-[9px] font-mono font-semibold">N</text>
-              <g transform={`rotate(${meteorology.windDirectionDeg})`}>
-                <line x1="0" y1="12" x2="0" y2="-11" stroke="#0284C7" strokeWidth="2" strokeLinecap="round" />
-                <polygon points="0,-14 -4,-6 4,-6" fill="#0284C7" />
+            {/* Wind Compass (shown when simulated meteorology is active) */}
+            {meteorology && (
+              <g transform="translate(76, 434)" className="pointer-events-none">
+                <circle
+                  cx="0"
+                  cy="0"
+                  r="28"
+                  className="fill-white/90 stroke-slate-300 dark:fill-slate-900/90 dark:stroke-slate-700"
+                  strokeWidth="1.25"
+                />
+                <text x="0" y="-17" textAnchor="middle" className="fill-slate-500 text-[9px] font-mono font-semibold">N</text>
+                <g transform={`rotate(${meteorology.windDirectionDeg})`}>
+                  <line x1="0" y1="12" x2="0" y2="-11" stroke="#0284C7" strokeWidth="2" strokeLinecap="round" />
+                  <polygon points="0,-14 -4,-6 4,-6" fill="#0284C7" />
+                </g>
+                <text x="40" y="-2" className="fill-slate-700 text-[11px] font-mono font-semibold dark:fill-slate-300">
+                  Wind {meteorology.windCompass}
+                </text>
+                <text x="40" y="13" className="fill-slate-500 text-[10px] font-mono dark:fill-slate-400">
+                  {meteorology.windSpeedKmh} km/h drift
+                </text>
               </g>
-              <text x="40" y="-2" className="fill-slate-700 text-[11px] font-mono font-semibold dark:fill-slate-300">
-                Wind {meteorology.windCompass}
-              </text>
-              <text x="40" y="13" className="fill-slate-500 text-[10px] font-mono dark:fill-slate-400">
-                {meteorology.windSpeedKmh} km/h drift
-              </text>
-            </g>
+            )}
 
             {/* Interactive Station Beacons */}
             {REGION_ORDER.map((id) => {
@@ -332,7 +324,6 @@ export function SingaporeMap({
                   aria-pressed={isSelected}
                   className="cursor-pointer outline-none group"
                 >
-                  {/* Selection Outer Halo */}
                   {isSelected && (
                     <circle
                       cx="0"
@@ -345,7 +336,6 @@ export function SingaporeMap({
                     />
                   )}
 
-                  {/* Station Card Anchor */}
                   <rect
                     x="-48"
                     y="-32"
@@ -360,10 +350,8 @@ export function SingaporeMap({
                     strokeWidth={isSelected ? '2' : '1.25'}
                   />
 
-                  {/* Top Color Band Indicator Bar inside station node */}
                   <rect x="-48" y="-32" width="96" height="5" rx="2" fill={hex} />
 
-                  {/* Region Label */}
                   <text
                     x="0"
                     y="-12"
@@ -373,7 +361,6 @@ export function SingaporeMap({
                     {meta.name}
                   </text>
 
-                  {/* Numeric Value */}
                   <text
                     x="0"
                     y="12"
@@ -383,7 +370,6 @@ export function SingaporeMap({
                     {value}
                   </text>
 
-                  {/* Band Status Text (explicit text, never color-only) */}
                   <text
                     x="0"
                     y="25"

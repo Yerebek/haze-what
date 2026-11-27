@@ -11,7 +11,7 @@ interface RegionalTableProps {
   updatedAt: string;
 }
 
-type SortKey = 'name' | 'psi_24h' | 'pm25_1h' | 'pm25_24h' | 'pm10_24h' | 'o3_sub' | 'so2_sub';
+type SortKey = 'name' | 'psi_24h' | 'pm25_24h' | 'pm25_sub' | 'pm10_24h' | 'o3_sub' | 'so2_sub';
 
 export function RegionalTable({
   regions,
@@ -64,8 +64,8 @@ export function RegionalTable({
       'Region',
       'Status',
       '24h_PSI',
-      '1h_PM25_ugm3',
       '24h_PM25_ugm3',
+      'PM25_SubIndex',
       '24h_PM10_ugm3',
       'O3_SubIndex',
       'SO2_SubIndex',
@@ -82,8 +82,8 @@ export function RegionalTable({
         SINGAPORE_REGIONS[id].name,
         band,
         r.psi_24h,
-        r.pm25_1h,
         r.pm25_24h,
+        r.pm25_sub,
         r.pm10_24h,
         r.o3_sub,
         r.so2_sub,
@@ -98,8 +98,8 @@ export function RegionalTable({
       'National',
       getPsiBand(national.psi_24h).band,
       national.psi_24h,
-      national.pm25_1h,
       national.pm25_24h,
+      national.pm25_sub,
       national.pm10_24h,
       national.o3_sub,
       national.so2_sub,
@@ -138,7 +138,6 @@ export function RegionalTable({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Town / Region Filter Input */}
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
@@ -203,20 +202,20 @@ export function RegionalTable({
               <th className="px-3 py-2.5 text-right font-medium">
                 <button
                   type="button"
-                  onClick={() => handleSort('pm25_1h')}
+                  onClick={() => handleSort('pm25_24h')}
                   className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer dark:hover:text-slate-200"
                 >
-                  <span>1h PM2.5</span>
+                  <span>24h PM2.5</span>
                   <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
               <th className="px-3 py-2.5 text-right font-medium">
                 <button
                   type="button"
-                  onClick={() => handleSort('pm25_24h')}
+                  onClick={() => handleSort('pm25_sub')}
                   className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer dark:hover:text-slate-200"
                 >
-                  <span>24h PM2.5</span>
+                  <span>PM2.5 Sub</span>
                   <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
                 </button>
               </th>
@@ -299,10 +298,10 @@ export function RegionalTable({
                       {reading.psi_24h}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                      {reading.pm25_1h}
+                      {reading.pm25_24h}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                      {reading.pm25_24h}
+                      {reading.pm25_sub}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
                       {reading.pm10_24h}
@@ -321,7 +320,6 @@ export function RegionalTable({
               })
             )}
 
-            {/* National Summary Baseline Row */}
             {!query && (
               <tr className="h-11 border-t border-slate-200 bg-slate-50/70 font-medium dark:border-slate-700 dark:bg-slate-950/50">
                 <td className="py-2.5 pl-5 pr-3 text-slate-700 dark:text-slate-300">
@@ -336,10 +334,10 @@ export function RegionalTable({
                   {national.psi_24h}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                  {national.pm25_1h}
+                  {national.pm25_24h}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                  {national.pm25_24h}
+                  {national.pm25_sub}
                 </td>
                 <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
                   {national.pm10_24h}

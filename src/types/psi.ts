@@ -1,12 +1,20 @@
 export type RegionId = 'north' | 'south' | 'east' | 'west' | 'central';
 
-export type MetricKey = 'psi_24h' | 'pm25_1h' | 'pm25_24h' | 'pm10_24h' | 'o3_sub' | 'so2_sub' | 'co_sub' | 'no2_1h';
+export type MetricKey =
+  | 'psi_24h'
+  | 'pm25_24h'
+  | 'pm25_sub'
+  | 'pm10_24h'
+  | 'o3_sub'
+  | 'so2_sub'
+  | 'co_sub'
+  | 'no2_1h';
 
 export type PsiBand = 'Good' | 'Moderate' | 'Unhealthy' | 'Very Unhealthy' | 'Hazardous';
 
 export type Pm25Band = 'Normal' | 'Elevated' | 'High' | 'Very High';
 
-export type ScenarioId = 'clear' | 'moderate' | 'haze_surge';
+export type ScenarioId = 'live' | 'clear' | 'moderate' | 'haze_surge';
 
 export interface RegionMetadata {
   id: RegionId;
@@ -21,8 +29,8 @@ export interface RegionMetadata {
 
 export interface RegionReadings {
   psi_24h: number;
-  pm25_1h: number;
   pm25_24h: number;
+  pm25_sub: number;
   pm10_24h: number;
   o3_sub: number;
   so2_sub: number;
@@ -34,7 +42,7 @@ export interface RegionReadings {
 export interface HourlyPoint {
   hourLabel: string; // e.g. "14:00"
   isoTimestamp: string;
-  regions: Record<RegionId | 'national', { psi_24h: number; pm25_1h: number }>;
+  regions: Record<RegionId | 'national', { psi_24h: number; pm25_24h: number }>;
 }
 
 export interface MeteorologicalInfo {
@@ -49,10 +57,11 @@ export interface MeteorologicalInfo {
 
 export interface PsiSnapshot {
   updatedAt: string;
+  timestamp: string;
   scenario: ScenarioId;
-  sourceMode: 'preview_mock' | 'live_api';
+  sourceMode: 'live_api' | 'preview_mock';
   apiEndpoint: string;
-  meteorology: MeteorologicalInfo;
+  meteorology: MeteorologicalInfo | null;
   national: RegionReadings;
   regions: Record<RegionId, RegionReadings>;
   hourlyTrend: HourlyPoint[];

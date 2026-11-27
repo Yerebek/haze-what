@@ -12,9 +12,9 @@ export function HealthAdvisoryPanel({
   reading,
 }: HealthAdvisoryPanelProps) {
   const band = getPsiBand(reading.psi_24h);
-  const advisory = getNeaHealthAdvisory(band.band, reading.pm25_1h);
+  const advisory = getNeaHealthAdvisory(band.band, reading.pm25_24h);
   const regionName = SINGAPORE_REGIONS[selectedRegion].name;
-  const isElevated = reading.psi_24h > 100 || reading.pm25_1h > 55;
+  const isElevated = reading.psi_24h > 100 || reading.pm25_24h > 55;
 
   return (
     <section
@@ -37,7 +37,7 @@ export function HealthAdvisoryPanel({
               Health &amp; Outdoor Activity Advisory · {regionName} Singapore
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Aligned with Singapore NEA 24-hr PSI &amp; 1-hr PM2.5 planning guidelines
+              Aligned with Singapore NEA 24-hr PSI &amp; PM2.5 planning guidelines
             </p>
           </div>
         </div>

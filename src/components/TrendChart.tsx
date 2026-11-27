@@ -8,11 +8,11 @@ interface TrendChartProps {
   onSelectRegion: (region: RegionId) => void;
 }
 
-type ChartMetric = 'psi_24h' | 'pm25_1h';
+type ChartMetric = 'psi_24h' | 'pm25_24h';
 
 const SERIES_COLORS: Record<RegionId | 'national', { stroke: string; label: string }> = {
   north: { stroke: '#0284C7', label: 'North' },
-  central: { stroke: '#0F172A', label: 'Central' },
+  central: { stroke: '#6366F1', label: 'Central' },
   east: { stroke: '#16A34A', label: 'East' },
   west: { stroke: '#D97706', label: 'West' },
   south: { stroke: '#7C3AED', label: 'South' },
@@ -42,8 +42,8 @@ export function TrendChart({
         if (val > maxVal) maxVal = val;
       }
     }
-    const ceiling = Math.max(metric === 'psi_24h' ? 110 : 65, Math.ceil((maxVal + 15) / 25) * 25);
-    const step = ceiling <= 125 ? 25 : 50;
+    const ceiling = Math.max(metric === 'psi_24h' ? 80 : 40, Math.ceil((maxVal + 15) / 20) * 20);
+    const step = ceiling <= 100 ? 20 : 50;
     const ticks: number[] = [];
     for (let v = 0; v <= ceiling; v += step) {
       ticks.push(v);
@@ -80,7 +80,7 @@ export function TrendChart({
       .join(' ');
   };
 
-  const activeHoverIdx = hoverIdx ?? hourlyTrend.length - 1;
+  const activeHoverIdx = hoverIdx ?? Math.max(0, hourlyTrend.length - 1);
   const activePoint = hourlyTrend[activeHoverIdx];
 
   const visibleSeries: Array<RegionId | 'national'> = showAllRegions
@@ -107,7 +107,6 @@ export function TrendChart({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Focus Toggle */}
           <button
             type="button"
             onClick={() => setShowAllRegions((prev) => !prev)}
@@ -118,7 +117,6 @@ export function TrendChart({
               : 'Show All 5 Regions'}
           </button>
 
-          {/* Metric Segmented Control */}
           <div
             role="group"
             aria-label="Trend metric"
@@ -137,20 +135,19 @@ export function TrendChart({
             </button>
             <button
               type="button"
-              onClick={() => setMetric('pm25_1h')}
+              onClick={() => setMetric('pm25_24h')}
               className={`min-h-[34px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                metric === 'pm25_1h'
+                metric === 'pm25_24h'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-950 dark:text-slate-50'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
-              1h PM2.5 (µg/m³)
+              24h PM2.5 (µg/m³)
             </button>
           </div>
         </div>
       </div>
 
-      {/* Live Crosshair Readout Strip */}
       {activePoint && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-2.5 text-xs dark:border-slate-800/70 dark:bg-slate-950/40">
           <div className="font-mono font-semibold text-slate-700 dark:text-slate-300">
@@ -171,7 +168,7 @@ export function TrendChart({
                 >
                   <span
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: id === 'central' ? '#6366F1' : SERIES_COLORS[id].stroke }}
+                    style={{ backgroundColor: SERIES_COLORS[id].stroke }}
                     aria-hidden="true"
                   />
                   <span>{SINGAPORE_REGIONS[id].name}:</span>
@@ -186,153 +183,150 @@ export function TrendChart({
         </div>
       )}
 
-      {/* SVG Line Chart */}
       <div className="px-4 py-4 sm:px-5">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="h-auto w-full cursor-crosshair select-none"
-          role="img"
-          aria-label="24-hour regional PSI and PM2.5 line chart"
-          onMouseLeave={() => setHoverIdx(null)}
-        >
-          {/* Y-Axis Gridlines */}
-          {yTicks.map((tick) => {
-            const y = yPos(tick);
-            return (
-              <g key={tick}>
-                <line
-                  x1={pad.left}
-                  y1={y}
-                  x2={width - pad.right}
-                  y2={y}
-                  className="stroke-slate-200 dark:stroke-slate-800"
-                  strokeWidth="1"
-                />
+        {hourlyTrend.length === 0 ? (
+          <div className="flex h-[220px] items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            No hourly history available for this window.
+          </div>
+        ) : (
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="h-auto w-full cursor-crosshair select-none"
+            role="img"
+            aria-label="24-hour regional PSI and PM2.5 line chart"
+            onMouseLeave={() => setHoverIdx(null)}
+          >
+            {yTicks.map((tick) => {
+              const y = yPos(tick);
+              return (
+                <g key={tick}>
+                  <line
+                    x1={pad.left}
+                    y1={y}
+                    x2={width - pad.right}
+                    y2={y}
+                    className="stroke-slate-200 dark:stroke-slate-800"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={pad.left - 8}
+                    y={y + 4}
+                    textAnchor="end"
+                    className="fill-slate-400 font-mono text-[10px] dark:fill-slate-500"
+                  >
+                    {tick}
+                  </text>
+                </g>
+              );
+            })}
+
+            {activeThresholds.map((th) => {
+              const y = yPos(th.value);
+              return (
+                <g key={th.value}>
+                  <line
+                    x1={pad.left}
+                    y1={y}
+                    x2={width - pad.right}
+                    y2={y}
+                    stroke={th.color}
+                    strokeOpacity="0.45"
+                    strokeDasharray="4 4"
+                    strokeWidth="1.25"
+                  />
+                  <text
+                    x={width - pad.right}
+                    y={y - 5}
+                    textAnchor="end"
+                    fill={th.color}
+                    className="font-mono text-[10px] font-medium"
+                  >
+                    {th.label}
+                  </text>
+                </g>
+              );
+            })}
+
+            {hourlyTrend.map((pt, idx) => {
+              if (idx % 3 !== 0 && idx !== hourlyTrend.length - 1) return null;
+              return (
                 <text
-                  x={pad.left - 8}
-                  y={y + 4}
-                  textAnchor="end"
+                  key={pt.isoTimestamp}
+                  x={xPos(idx)}
+                  y={height - 8}
+                  textAnchor="middle"
                   className="fill-slate-400 font-mono text-[10px] dark:fill-slate-500"
                 >
-                  {tick}
+                  {pt.hourLabel}
                 </text>
-              </g>
-            );
-          })}
+              );
+            })}
 
-          {/* NEA Threshold Reference Lines */}
-          {activeThresholds.map((th) => {
-            const y = yPos(th.value);
-            return (
-              <g key={th.value}>
-                <line
-                  x1={pad.left}
-                  y1={y}
-                  x2={width - pad.right}
-                  y2={y}
-                  stroke={th.color}
-                  strokeOpacity="0.45"
-                  strokeDasharray="4 4"
-                  strokeWidth="1.25"
+            {visibleSeries.map((key) => {
+              const isNational = key === 'national';
+              const isSelected = key === selectedRegion;
+              const strokeColor = SERIES_COLORS[key].stroke;
+
+              return (
+                <path
+                  key={key}
+                  d={buildPath(key)}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={isSelected ? 2.75 : isNational ? 1.5 : 1.75}
+                  strokeDasharray={isNational ? '4 3' : undefined}
+                  strokeOpacity={isSelected || !showAllRegions ? 1 : 0.65}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-                <text
-                  x={width - pad.right}
-                  y={y - 5}
-                  textAnchor="end"
-                  fill={th.color}
-                  className="font-mono text-[10px] font-medium"
-                >
-                  {th.label}
-                </text>
+              );
+            })}
+
+            {activePoint && (
+              <g className="pointer-events-none">
+                <line
+                  x1={xPos(activeHoverIdx)}
+                  y1={pad.top}
+                  x2={xPos(activeHoverIdx)}
+                  y2={pad.top + plotH}
+                  className="stroke-slate-400 dark:stroke-slate-600"
+                  strokeWidth="1"
+                  strokeDasharray="2 2"
+                />
+                {visibleSeries.map((key) => {
+                  const strokeColor = SERIES_COLORS[key].stroke;
+                  const val = activePoint.regions[key][metric];
+                  return (
+                    <circle
+                      key={`dot-${key}`}
+                      cx={xPos(activeHoverIdx)}
+                      cy={yPos(val)}
+                      r={key === selectedRegion ? 4.5 : 3}
+                      fill={strokeColor}
+                      className="stroke-white dark:stroke-slate-900"
+                      strokeWidth="1.5"
+                    />
+                  );
+                })}
               </g>
-            );
-          })}
+            )}
 
-          {/* X-Axis Hour Labels */}
-          {hourlyTrend.map((pt, idx) => {
-            if (idx % 3 !== 0 && idx !== hourlyTrend.length - 1) return null;
-            return (
-              <text
-                key={pt.isoTimestamp}
-                x={xPos(idx)}
-                y={height - 8}
-                textAnchor="middle"
-                className="fill-slate-400 font-mono text-[10px] dark:fill-slate-500"
-              >
-                {pt.hourLabel}
-              </text>
-            );
-          })}
-
-          {/* Data Paths */}
-          {visibleSeries.map((key) => {
-            const isNational = key === 'national';
-            const isSelected = key === selectedRegion;
-            const strokeColor =
-              key === 'central' ? '#6366F1' : SERIES_COLORS[key].stroke;
-
-            return (
-              <path
-                key={key}
-                d={buildPath(key)}
-                fill="none"
-                stroke={strokeColor}
-                strokeWidth={isSelected ? 2.75 : isNational ? 1.5 : 1.75}
-                strokeDasharray={isNational ? '4 3' : undefined}
-                strokeOpacity={isSelected || !showAllRegions ? 1 : 0.65}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            );
-          })}
-
-          {/* Hover Vertical Crosshair Line & Dots */}
-          {activePoint && (
-            <g className="pointer-events-none">
-              <line
-                x1={xPos(activeHoverIdx)}
-                y1={pad.top}
-                x2={xPos(activeHoverIdx)}
-                y2={pad.top + plotH}
-                className="stroke-slate-400 dark:stroke-slate-600"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-              />
-              {visibleSeries.map((key) => {
-                const strokeColor =
-                  key === 'central' ? '#6366F1' : SERIES_COLORS[key].stroke;
-                const val = activePoint.regions[key][metric];
-                return (
-                  <circle
-                    key={`dot-${key}`}
-                    cx={xPos(activeHoverIdx)}
-                    cy={yPos(val)}
-                    r={key === selectedRegion ? 4.5 : 3}
-                    fill={strokeColor}
-                    className="stroke-white dark:stroke-slate-900"
-                    strokeWidth="1.5"
-                  />
-                );
-              })}
-            </g>
-          )}
-
-          {/* Invisible Column Hit Areas for Responsive Hover Scrubbing */}
-          {hourlyTrend.map((pt, idx) => {
-            const colW = plotW / Math.max(1, hourlyTrend.length - 1);
-            return (
-              <rect
-                key={`hit-${pt.isoTimestamp}`}
-                x={xPos(idx) - colW / 2}
-                y={pad.top}
-                width={colW}
-                height={plotH}
-                fill="transparent"
-                onMouseEnter={() => setHoverIdx(idx)}
-              />
-            );
-          })}
-        </svg>
+            {hourlyTrend.map((pt, idx) => {
+              const colW = plotW / Math.max(1, hourlyTrend.length - 1);
+              return (
+                <rect
+                  key={`hit-${pt.isoTimestamp}`}
+                  x={xPos(idx) - colW / 2}
+                  y={pad.top}
+                  width={colW}
+                  height={plotH}
+                  fill="transparent"
+                  onMouseEnter={() => setHoverIdx(idx)}
+                />
+              );
+            })}
+          </svg>
+        )}
       </div>
     </section>
   );

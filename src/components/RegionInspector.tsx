@@ -16,10 +16,10 @@ export function RegionInspector({
   const meta = SINGAPORE_REGIONS[selectedRegion];
   const reading = regions[selectedRegion];
   const psiBand = getPsiBand(reading.psi_24h);
-  const pmBand = getPm25Band(reading.pm25_1h);
+  const pmBand = getPm25Band(reading.pm25_24h);
 
   const subIndices = [
-    { label: '24-hr PM2.5', value: reading.pm25_24h, unit: 'µg/m³' },
+    { label: 'PM2.5 Sub-Index', value: reading.pm25_sub, unit: 'sub-idx' },
     { label: '24-hr PM10', value: reading.pm10_24h, unit: 'µg/m³' },
     { label: '8-hr Ozone (O₃)', value: reading.o3_sub, unit: 'sub-idx' },
     { label: '24-hr SO₂', value: reading.so2_sub, unit: 'sub-idx' },
@@ -33,7 +33,6 @@ export function RegionInspector({
       className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
     >
       <div>
-        {/* Quick Region Switcher Tabs */}
         <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <div
             role="tablist"
@@ -62,7 +61,6 @@ export function RegionInspector({
           </div>
         </div>
 
-        {/* Region Header & Primary Reading */}
         <div className="border-b border-slate-200 px-5 py-5 dark:border-slate-800">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -81,7 +79,6 @@ export function RegionInspector({
             </span>
           </div>
 
-          {/* Primary PSI & 1h PM2.5 Split Readout */}
           <div className="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 dark:border-slate-800/80">
             <div>
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -99,11 +96,11 @@ export function RegionInspector({
 
             <div className="border-l border-slate-100 pl-4 dark:border-slate-800/80">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                1-hr PM2.5
+                24-hr PM2.5
               </div>
               <div className="mt-1 flex items-baseline gap-1.5">
                 <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                  {reading.pm25_1h}
+                  {reading.pm25_24h}
                 </span>
                 <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   µg/m³
@@ -116,7 +113,6 @@ export function RegionInspector({
           </div>
         </div>
 
-        {/* Pollutant Sub-Index Breakdown */}
         <div className="px-5 py-4">
           <div className="mb-2.5 flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700 dark:text-slate-300">
@@ -146,7 +142,6 @@ export function RegionInspector({
         </div>
       </div>
 
-      {/* Planning Areas / Towns Footer */}
       <div className="border-t border-slate-200 bg-slate-50/70 px-5 py-3.5 rounded-b-xl dark:border-slate-800 dark:bg-slate-950/50">
         <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
           Planning Areas Covered

@@ -1,4 +1,4 @@
-import { Code2, Moon, Sun } from 'lucide-react';
+import { AlertTriangle, Code2, Moon, Sun } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiIntegrationDrawer } from './components/ApiIntegrationDrawer';
 import { HealthAdvisoryPanel } from './components/HealthAdvisoryPanel';
@@ -23,15 +23,15 @@ import {
 } from './types/psi';
 
 export default function App() {
-  const [scenario, setScenario] = useState<ScenarioId>('moderate');
+  const [scenario, setScenario] = useState<ScenarioId>('live');
   const [snapshot, setSnapshot] = useState<PsiSnapshot | null>(null);
   const [selectedRegion, setSelectedRegion] = useState<RegionId>('central');
   const [mapMetric, setMapMetric] = useState<MapMetric>('psi_24h');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isApiModalOpen, setIsApiModalOpen] = useState<boolean>(false);
   const [isDark, setIsDark] = useState<boolean>(false);
 
-  // Sync dark mode class on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (isDark) {
@@ -42,11 +42,16 @@ export default function App() {
   }, [isDark]);
 
   const loadSnapshot = useCallback(
-    async (targetScenario: ScenarioId, withJitter: boolean) => {
+    async (targetScenario: ScenarioId, forceRefresh: boolean) => {
       setIsRefreshing(true);
+      setErrorMessage(null);
       try {
-        const data = await fetchPsiSnapshot(targetScenario, withJitter);
+        const data = await fetchPsiSnapshot(targetScenario, forceRefresh);
         setSnapshot(data);
+      } catch (err) {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Failed to load Singapore PSI readings.'
+        );
       } finally {
         setIsRefreshing(false);
       }
@@ -69,8 +74,11 @@ export default function App() {
   const nationalSummary = useMemo(() => {
     if (!snapshot) return null;
     const psiValues = REGION_ORDER.map((id) => snapshot.regions[id].psi_24h);
+    const pm10Values = REGION_ORDER.map((id) => snapshot.regions[id].pm10_24h);
     const minPsi = Math.min(...psiValues);
     const maxPsi = Math.max(...psiValues);
+    const minPm10 = Math.min(...pm10Values);
+    const maxPm10 = Math.max(...pm10Values);
 
     let peakRegion: RegionId = 'central';
     let peakPsi = -1;
@@ -84,6 +92,8 @@ export default function App() {
     return {
       minPsi,
       maxPsi,
+      minPm10,
+      maxPm10,
       peakRegion,
       peakPsi,
       maxBand: getPsiBand(maxPsi),
@@ -113,28 +123,34 @@ export default function App() {
               <span>5 NEA Monitoring Regions</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono">
-                {snapshot ? `Updated ${formatSgtTime(snapshot.updatedAt)}` : 'Loading SGT timestamp...'}
+                {snapshot ? `Updated ${formatSgtTime(snapshot.updatedAt)}` : 'Fetching SGT readings...'}
               </span>
               <span aria-hidden="true">·</span>
-              <span>Simulated Frontend Feed</span>
+              <span>
+                {snapshot?.sourceMode === 'live_api'
+                  ? 'Live data.gov.sg Feed'
+                  : 'Simulated Scenario Preview'}
+              </span>
             </div>
           </div>
 
-          {/* Workspace Toolbar: Scenario Simulator + API Contract + Theme Switch */}
+          {/* Workspace Toolbar: Live / Scenario Simulator + API Status + Theme Switch */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div
               role="group"
-              aria-label="Haze condition simulator"
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 p-1 dark:bg-slate-900 dark:border dark:border-slate-800"
+              aria-label="Data source and scenario simulator"
+              className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1 dark:bg-slate-900 dark:border dark:border-slate-800"
             >
-              {(['clear', 'moderate', 'haze_surge'] as ScenarioId[]).map((id) => {
+              {(['live', 'clear', 'moderate', 'haze_surge'] as ScenarioId[]).map((id) => {
                 const active = scenario === id;
                 const shortLabel =
-                  id === 'clear'
-                    ? 'Clear (Good)'
+                  id === 'live'
+                    ? 'Live (data.gov.sg)'
+                    : id === 'clear'
+                    ? 'Sim: Good'
                     : id === 'moderate'
-                    ? 'Moderate Drift'
-                    : 'Haze Surge';
+                    ? 'Sim: Moderate'
+                    : 'Sim: Unhealthy';
                 return (
                   <button
                     key={id}
@@ -158,7 +174,7 @@ export default function App() {
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>API Adapter</span>
+              <span>API Routes</span>
             </button>
 
             <button
@@ -175,6 +191,35 @@ export default function App() {
             </button>
           </div>
         </section>
+
+        {/* Upstream Error Banner (with Retry & Simulated Fallback) */}
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+              <span>{errorMessage}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="rounded-md bg-rose-700 px-3 py-1.5 font-medium text-white hover:bg-rose-800 cursor-pointer"
+              >
+                Retry Live Feed
+              </button>
+              <button
+                type="button"
+                onClick={() => handleScenarioChange('moderate')}
+                className="rounded-md border border-rose-300 bg-white px-3 py-1.5 font-medium text-rose-800 hover:bg-rose-50 cursor-pointer dark:border-rose-800 dark:bg-slate-900 dark:text-rose-200"
+              >
+                Load Simulated Preview
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Loading Skeleton State or Populated Workspace */}
         {!snapshot || !nationalSummary ? (
@@ -206,7 +251,9 @@ export default function App() {
                 </div>
                 <div className="mt-2 flex items-baseline justify-between gap-2">
                   <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                    {nationalSummary.minPsi}–{nationalSummary.maxPsi}
+                    {nationalSummary.minPsi === nationalSummary.maxPsi
+                      ? nationalSummary.maxPsi
+                      : `${nationalSummary.minPsi}–${nationalSummary.maxPsi}`}
                   </span>
                   <span className={`font-mono text-xs font-semibold ${nationalSummary.maxBand.textClass}`}>
                     {nationalSummary.maxBand.glyph} {nationalSummary.maxBand.band}
@@ -217,15 +264,15 @@ export default function App() {
                 </p>
               </div>
 
-              {/* KPI 2: Selected Region 1-hr PM2.5 */}
+              {/* KPI 2: Selected Region 24-hr PM2.5 */}
               <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                 <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {SINGAPORE_REGIONS[selectedRegion].name} 1-hr PM2.5
+                  {SINGAPORE_REGIONS[selectedRegion].name} 24-hr PM2.5
                 </div>
                 <div className="mt-2 flex items-baseline justify-between gap-2">
                   <div className="flex items-baseline gap-1.5">
                     <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                      {snapshot.regions[selectedRegion].pm25_1h}
+                      {snapshot.regions[selectedRegion].pm25_24h}
                     </span>
                     <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                       µg/m³
@@ -233,37 +280,59 @@ export default function App() {
                   </div>
                   <span
                     className={`font-mono text-xs font-semibold ${
-                      getPm25Band(snapshot.regions[selectedRegion].pm25_1h).textClass
+                      getPm25Band(snapshot.regions[selectedRegion].pm25_24h).textClass
                     }`}
                   >
-                    {getPm25Band(snapshot.regions[selectedRegion].pm25_1h).band}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  24-hr rolling PM2.5 mean: {snapshot.regions[selectedRegion].pm25_24h} µg/m³
-                </p>
-              </div>
-
-              {/* KPI 3: Prevailing Wind & Visibility */}
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  Wind Vector &amp; Visibility
-                </div>
-                <div className="mt-2 flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                    {snapshot.meteorology.windCompass} {snapshot.meteorology.windSpeedKmh}
-                    <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
-                      km/h
-                    </span>
-                  </span>
-                  <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Vis {snapshot.meteorology.visibilityKm.toFixed(1)} km
+                    {getPm25Band(snapshot.regions[selectedRegion].pm25_24h).band}
                   </span>
                 </div>
                 <p className="mt-2 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {snapshot.meteorology.temperatureC.toFixed(1)}°C · RH {snapshot.meteorology.humidityPct}%
+                  PM2.5 Sub-Index: {snapshot.regions[selectedRegion].pm25_sub}
                 </p>
               </div>
+
+              {/* KPI 3: Simulated Wind OR Live National Mean & PM10 Range */}
+              {snapshot.meteorology ? (
+                <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Wind Vector &amp; Visibility
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between gap-2">
+                    <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                      {snapshot.meteorology.windCompass} {snapshot.meteorology.windSpeedKmh}
+                      <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
+                        km/h
+                      </span>
+                    </span>
+                    <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Vis {snapshot.meteorology.visibilityKm.toFixed(1)} km
+                    </span>
+                  </div>
+                  <p className="mt-2 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {snapshot.meteorology.temperatureC.toFixed(1)}°C · RH {snapshot.meteorology.humidityPct}%
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    National Mean PSI &amp; PM10
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between gap-2">
+                    <span className="font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                      {snapshot.national.psi_24h}
+                      <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                        avg PSI
+                      </span>
+                    </span>
+                    <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-300">
+                      PM10 {nationalSummary.minPm10}–{nationalSummary.maxPm10}
+                    </span>
+                  </div>
+                  <p className="mt-2 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    24-hr PM10 mean: {snapshot.national.pm10_24h} µg/m³
+                  </p>
+                </div>
+              )}
 
               {/* KPI 4: Peak Sector & Pollutant Driver */}
               <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -297,6 +366,7 @@ export default function App() {
                   mapMetric={mapMetric}
                   onChangeMetric={setMapMetric}
                   meteorology={snapshot.meteorology}
+                  sourceMode={snapshot.sourceMode}
                 />
               </div>
 
@@ -336,7 +406,7 @@ export default function App() {
         {/* Quiet Footer */}
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5 pb-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <div>
-            SG HazeWatch · Built for Singapore regional PSI &amp; PM2.5 tracking (NEA band thresholds)
+            SG HazeWatch · Live data via data.gov.sg (/api/psi)
           </div>
           <div className="flex items-center gap-4">
             <button
@@ -344,7 +414,7 @@ export default function App() {
               onClick={() => setIsApiModalOpen(true)}
               className="hover:text-slate-900 hover:underline underline-offset-4 cursor-pointer dark:hover:text-slate-200"
             >
-              View data.gov.sg API Integration Schema
+              Inspect /api/health &amp; /api/psi
             </button>
           </div>
         </footer>
