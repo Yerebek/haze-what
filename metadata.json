@@ -1,0 +1,6 @@
+{
+  "name": "SG HazeWatch",
+  "description": "Singapore regional PSI and PM2.5 air quality tracker with interactive regional map, 24-hour pollutant trends, and NEA-aligned health advisories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
